@@ -113,6 +113,22 @@
             background-clip: text;
         }
 
+        .club-number-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .santa-hat {
+            position: absolute;
+            top: -0.7em;
+            left: 0.15em;
+            width: 1.4em;
+            height: auto;
+            transform: rotate(12deg);
+            pointer-events: none;
+            z-index: 1;
+        }
+
         [data-theme="dark"] h1 .club-number {
             background: linear-gradient(135deg, #a78bfa 0%, #818cf8 100%);
             -webkit-background-clip: text;
@@ -340,7 +356,18 @@
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
             <span id="themeIcon">&#9790;</span>
         </button>
-        <h1><span class="club-number">5</span> Letter Social Club</h1>
+        <h1><span class="club-number-wrapper"><svg class="santa-hat" viewBox="0 0 32 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <!-- Hat body (red) -->
+            <path d="M4 20 Q2 16 6 12 Q10 8 16 6 Q22 4 26 8 L24 18 Q20 22 12 22 Q6 22 4 20Z" fill="#d42426"/>
+            <!-- White fur brim -->
+            <ellipse cx="14" cy="21" rx="12" ry="3" fill="#fff"/>
+            <ellipse cx="14" cy="21" rx="12" ry="2.5" fill="#f5f5f5"/>
+            <!-- Pom-pom -->
+            <circle cx="27" cy="7" r="3.5" fill="#fff"/>
+            <circle cx="27" cy="7" r="3" fill="#f8f8f8"/>
+            <!-- Hat tip curl -->
+            <path d="M26 8 Q28 6 27 7" stroke="#d42426" stroke-width="2" fill="none"/>
+        </svg><span class="club-number">5</span></span> Letter Social Club</h1>
         <p class="subtitle">Check if a word has already been used</p>
 
         <div class="search-box">
