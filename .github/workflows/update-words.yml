@@ -18,71 +18,99 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Fetch and update words
+      - name: Fetch and update words from NYT
         run: |
           node << 'EOF'
           const fs = require('fs');
           const https = require('https');
           const HTML_PATH = 'index.html';
 
-          function fetchURL(url) {
+          // Fetch a single day's Wordle answer from the official NYT API
+          function fetchNYT(dateStr) {
             return new Promise((resolve, reject) => {
-              const options = {
-                headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WordleBot/1.0)' }
-              };
-              https.get(url, options, (res) => {
+              const url = `https://www.nytimes.com/svc/wordle/v2/${dateStr}.json`;
+              https.get(url, (res) => {
+                if (res.statusCode !== 200) {
+                  resolve(null); // Date not available yet
+                  return;
+                }
                 let data = '';
                 res.on('data', chunk => data += chunk);
-                res.on('end', () => resolve(data));
-              }).on('error', reject);
+                res.on('end', () => {
+                  try {
+                    resolve(JSON.parse(data));
+                  } catch (e) {
+                    resolve(null);
+                  }
+                });
+              }).on('error', () => resolve(null));
             });
+          }
+
+          function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
           }
 
           async function main() {
             let html = fs.readFileSync(HTML_PATH, 'utf8');
             const wordsMatch = html.match(/const usedWords = new Set\(\[([\s\S]*?)\]\)/);
-            if (!wordsMatch) process.exit(1);
+            if (!wordsMatch) {
+              console.error('Could not find usedWords in index.html');
+              process.exit(1);
+            }
 
             const existingWords = new Set(
               wordsMatch[1].match(/"([A-Z]+)"/g)?.map(w => w.replace(/"/g, '')) || []
             );
-            console.log('Current words:', existingWords.size);
+            console.log('Current word count:', existingWords.size);
 
-            try {
-              // Use stadafa.com which has format: "1676. SULLY - 20 January 2026"
-              const page = await fetchURL('https://www.stadafa.com/2021/09/every-worlde-word-so-far-updated-daily.html');
+            // Fetch the last 14 days to self-heal any missed runs
+            // This handles timezone edge cases and ensures we catch up after outages
+            const today = new Date();
+            const daysToFetch = 14;
+            
+            let added = 0;
+            let latestWord = null;
+            let latestNumber = 0;
 
-              // Match pattern: number followed by period, space, then 5-letter word
-              // Example: "1676. SULLY" or "1. CIGAR"
-              const matches = page.match(/\d+\.\s+([A-Z]{5})\b/g) || [];
-
-              const newWords = new Set();
-              for (const match of matches) {
-                const word = match.match(/([A-Z]{5})/)?.[1];
-                if (word) {
-                  newWords.add(word);
+            for (let i = 0; i < daysToFetch; i++) {
+              const date = new Date(today);
+              date.setDate(date.getDate() - i);
+              const dateStr = date.toISOString().split('T')[0];
+              
+              try {
+                const data = await fetchNYT(dateStr);
+                if (data && data.solution) {
+                  const word = data.solution.toUpperCase();
+                  if (!existingWords.has(word)) {
+                    existingWords.add(word);
+                    console.log(`Added: ${word} (${dateStr}, #${data.days_since_launch})`);
+                    added++;
+                  }
+                  // Track the latest word
+                  if (data.days_since_launch > latestNumber) {
+                    latestNumber = data.days_since_launch;
+                    latestWord = word;
+                  }
                 }
+              } catch (e) {
+                console.log(`Note: Could not fetch ${dateStr}`);
               }
-
-              console.log('Found words from source:', newWords.size);
-
-              let added = 0;
-              for (const word of newWords) {
-                if (!existingWords.has(word)) {
-                  existingWords.add(word);
-                  console.log('Added:', word);
-                  added++;
-                }
-              }
-
-              console.log('New words added:', added);
-
-            } catch (e) {
-              console.log('Fetch failed:', e.message);
-              process.exit(1);
+              
+              await sleep(100); // Be nice to NYT servers
             }
 
-            // Sort and format
+            if (added === 0) {
+              console.log('No new words to add - list is up to date!');
+              process.exit(0);
+            }
+
+            console.log(`\nAdded ${added} new word(s)`);
+            if (latestWord) {
+              console.log(`Latest: ${latestWord} (#${latestNumber})`);
+            }
+
+            // Sort and format words (10 per row)
             const sorted = Array.from(existingWords).sort();
             const rows = [];
             for (let i = 0; i < sorted.length; i += 10) {
@@ -94,19 +122,38 @@ jobs:
               `const usedWords = new Set([\n${rows.join(',\n')}\n        ])`
             );
 
-            const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-            html = html.replace(/lastUpdatedSpan\.textContent = "[^"]+"/, `lastUpdatedSpan.textContent = "${today}"`);
+            // Update word count comment
+            html = html.replace(
+              /\/\/ Total: \d+ words/,
+              `// Total: ${sorted.length} words`
+            );
+
+            // Update the "Last updated" date
+            const todayStr = today.toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric'
+            });
+            html = html.replace(
+              /lastUpdatedSpan\.textContent = "[^"]+"/,
+              `lastUpdatedSpan.textContent = "${todayStr}"`
+            );
 
             fs.writeFileSync(HTML_PATH, html);
-            console.log('Final word count:', sorted.length);
+            console.log(`Final word count: ${sorted.length}`);
+            console.log(`Updated date: ${todayStr}`);
           }
-          main();
+
+          main().catch(err => {
+            console.error('Error:', err.message);
+            process.exit(1);
+          });
           EOF
 
-      - name: Commit changes
+      - name: Commit and push if changed
         run: |
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
           git add index.html
-          git diff --staged --quiet || git commit -m "Update words - $(date +'%Y-%m-%d')"
+          git diff --staged --quiet || git commit -m "Update Wordle words - $(date +'%Y-%m-%d')"
           git push
