@@ -85,7 +85,7 @@ Wordle/
 
 ## Features
 
-- **Word Validation**: Checks if words are real English words using a dictionary API
+- **Word Validation**: Checks guesses against the official NYT Wordle accepted-words list, bundled locally
 - **Used Word Check**: Shows if a word has already been a Wordle answer
 - **Full Word List**: Browse all 1,290+ previously used words
 - **Filter**: Search/filter the word list
@@ -95,5 +95,5 @@ Wordle/
 ## Credits
 
 Word data sourced from public Wordle answer archives.
-Dictionary validation powered by [Free Dictionary API](https://dictionaryapi.dev/).
+Guess validation uses a locally bundled NYT Wordle accepted-guesses list (14,855 words).
 Built with love for Wordle-playing dads everywhere.
