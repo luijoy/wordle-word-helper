@@ -220,28 +220,6 @@
             display: block;
         }
 
-        .result.checking {
-            background: #f0f9ff;
-            color: #0369a1;
-            border: 2px solid #7dd3fc;
-            display: block;
-        }
-
-        .spinner {
-            display: inline-block;
-            width: 20px;
-            height: 20px;
-            border: 3px solid #7dd3fc;
-            border-top-color: #0369a1;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            margin-bottom: 10px;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
         .result-icon {
             font-size: 2rem;
             margin-bottom: 10px;
@@ -349,9 +327,75 @@
         .word-list-search input::placeholder {
             color: var(--text-placeholder);
         }
+
+        .recent-words-strip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .recent-words-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+        }
+
+        .recent-words-list {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .recent-word {
+            display: inline-block;
+            padding: 4px 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            background: var(--word-tag-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .recent-word:hover {
+            background: var(--word-tag-hover);
+            border-color: #ffc107;
+            transform: translateY(-1px);
+        }
+
+        .recent-word:active {
+            transform: translateY(0);
+        }
+
+        @media (max-width: 480px) {
+            .recent-words-strip {
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .recent-words-list {
+                gap: 4px;
+            }
+
+            .recent-word {
+                padding: 3px 8px;
+                font-size: 0.75rem;
+            }
+        }
     </style>
 </head>
 <body>
+    <script src="wordle-valid-words.js"></script>
     <div class="container">
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
             <span id="themeIcon">&#9790;</span>
@@ -379,6 +423,11 @@
                 autocomplete="off"
                 autofocus
             >
+        </div>
+
+        <div class="recent-words-strip">
+            <span class="recent-words-label">Recent:</span>
+            <div id="recentWordsList" class="recent-words-list"></div>
         </div>
 
         <div id="result" class="result"></div>
@@ -632,77 +681,86 @@
             "YIELD", "YODEL", "YOUNG", "YOUTH", "ZEBRA", "ZESTY", "ZILCH"
         ]);
 
+        // Most recent Wordle answers with dates (newest first, updated by GitHub Actions)
+        // Format: [["WORD", "YYYY-MM-DD"], ...] - dates are puzzle dates
+        const recentAnswers = [
+            ["STUCK", "2026-12-19"],
+            ["TREAD", "2026-12-18"],
+            ["VROOM", "2026-12-17"],
+            ["LAYUP", "2026-12-16"],
+            ["AFIRE", "2026-12-15"],
+            ["VISTA", "2026-12-14"]
+        ];
+
+        // Build word->date map for date filtering
+        const wordDates = Object.fromEntries(recentAnswers);
+
+        // Get user's local date as YYYY-MM-DD
+        function getLocalToday() {
+            const now = new Date();
+            return now.getFullYear() + '-' + 
+                   String(now.getMonth() + 1).padStart(2, '0') + '-' + 
+                   String(now.getDate()).padStart(2, '0');
+        }
+
+        // Get usedWords filtered to only past puzzles (excludes today's word for the user)
+        function getPastUsedWords() {
+            const localToday = getLocalToday();
+            const pastWords = new Set();
+            for (const word of usedWords) {
+                const date = wordDates[word];
+                // Include if no date (old word) or date is strictly before today
+                if (!date || date < localToday) {
+                    pastWords.add(word);
+                }
+            }
+            return pastWords;
+        }
+
+        // Get recent words filtered to only past puzzles
+        function getPastRecentWords() {
+            const localToday = getLocalToday();
+            return recentAnswers
+                .filter(([word, date]) => date < localToday)
+                .map(([word]) => word)
+                .slice(0, 5);
+        }
+
         // DOM elements
         const wordInput = document.getElementById('wordInput');
         const resultDiv = document.getElementById('result');
         const wordCountSpan = document.getElementById('wordCount');
         const lastUpdatedSpan = document.getElementById('lastUpdated');
 
-        // Update word count
-        wordCountSpan.textContent = usedWords.size;
+        // Get filtered past words (excludes today's puzzle)
+        const pastUsedWords = getPastUsedWords();
+        const pastRecentWords = getPastRecentWords();
+
+        // Update word count (shows only past puzzles, not today's)
+        wordCountSpan.textContent = pastUsedWords.size;
 
         // Set last updated date (this should be updated when you add new words)
         lastUpdatedSpan.textContent = "December 19, 2026";
 
-        // Cache for dictionary lookups
-        const wordCache = new Map();
-        let currentCheckId = 0;
+        // Render recent words strip (only past puzzles, not today's)
+        const recentWordsList = document.getElementById('recentWordsList');
+        recentWordsList.innerHTML = pastRecentWords.map(word => 
+            `<span class="recent-word" data-word="${word}">${word}</span>`
+        ).join('');
 
-        // Check if word exists in dictionary using multiple APIs with fallbacks
-        async function isValidWord(word) {
-            const lowerWord = word.toLowerCase();
-
-            // Check cache first
-            if (wordCache.has(lowerWord)) {
-                return wordCache.get(lowerWord);
+        // Handle clicks on recent words
+        recentWordsList.addEventListener('click', (e) => {
+            if (e.target.classList.contains('recent-word')) {
+                const word = e.target.dataset.word;
+                wordInput.value = word;
+                wordInput.focus();
+                checkWord(word);
             }
+        });
 
-            // If word is in our used words list, it's definitely valid
-            if (usedWords.has(word.toUpperCase())) {
-                wordCache.set(lowerWord, true);
-                return true;
-            }
-
-            // Try multiple dictionary APIs with fallbacks
-            const apis = [
-                `https://api.dictionaryapi.dev/api/v2/entries/en/${lowerWord}`,
-                `https://api.datamuse.com/words?sp=${lowerWord}&max=1`
-            ];
-
-            for (const apiUrl of apis) {
-                try {
-                    const response = await fetch(apiUrl);
-                    if (response.ok) {
-                        const data = await response.json();
-                        // Datamuse returns an array, check if word matches exactly
-                        if (apiUrl.includes('datamuse')) {
-                            const isValid = data.length > 0 && data[0].word === lowerWord;
-                            if (isValid) {
-                                wordCache.set(lowerWord, true);
-                                return true;
-                            }
-                        } else {
-                            // Dictionary API returns data if word exists
-                            wordCache.set(lowerWord, true);
-                            return true;
-                        }
-                    }
-                } catch (error) {
-                    // Try next API
-                    continue;
-                }
-            }
-
-            // If all APIs fail or return no results, assume invalid
-            // But use a basic check: if it looks like a word (all letters), give benefit of doubt
-            wordCache.set(lowerWord, false);
-            return false;
-        }
-
-        // Check word function
-        async function checkWord(word) {
+        // Check word function (instant local dictionary lookup)
+        function checkWord(word) {
             const cleanWord = word.trim().toUpperCase();
-            const checkId = ++currentCheckId;
 
             // Clear result if empty
             if (cleanWord.length === 0) {
@@ -731,8 +789,10 @@
                 return;
             }
 
-            // FIRST: Check if word has been used (no API needed, instant)
-            if (usedWords.has(cleanWord)) {
+            // Check if word has been used in a PAST puzzle (not today's)
+            // This ensures today's answer never shows as "already used"
+            const currentPastWords = getPastUsedWords();
+            if (currentPastWords.has(cleanWord)) {
                 resultDiv.className = 'result used';
                 resultDiv.innerHTML = `
                     <div class="result-icon">X</div>
@@ -742,26 +802,13 @@
                 return;
             }
 
-            // Show checking state for dictionary lookup
-            resultDiv.className = 'result checking';
-            resultDiv.innerHTML = `
-                <div class="spinner"></div>
-                <div class="word-display">${cleanWord}</div>
-                <div>Checking dictionary...</div>
-            `;
-
-            // Check if it's a valid English word
-            const isValid = await isValidWord(cleanWord);
-
-            // Make sure this is still the current check (user might have typed more)
-            if (checkId !== currentCheckId) return;
-
-            if (!isValid) {
+            // Check if it's a valid Wordle word (instant local lookup)
+            if (!isValidWordleWord(cleanWord)) {
                 resultDiv.className = 'result not-a-word';
                 resultDiv.innerHTML = `
                     <div class="result-icon">?</div>
                     <div class="word-display">${cleanWord}</div>
-                    <div>Not a recognized English word</div>
+                    <div>Not a valid Wordle word</div>
                 `;
             } else {
                 resultDiv.className = 'result safe';
@@ -773,46 +820,39 @@
             }
         }
 
-        // Debounce function to avoid too many API calls
-        function debounce(func, wait) {
-            let timeout;
-            return function executedFunction(...args) {
-                const later = () => {
-                    clearTimeout(timeout);
-                    func(...args);
-                };
-                clearTimeout(timeout);
-                timeout = setTimeout(later, wait);
-            };
-        }
-
-        // Debounced check function
-        const debouncedCheck = debounce((value) => checkWord(value), 300);
-
-        // Event listener for input
+        // Event listener for input (instant check, no debounce needed)
         wordInput.addEventListener('input', (e) => {
-            const value = e.target.value.trim();
-            // Only debounce when we have 5 letters (API call needed)
-            if (value.length === 5 && /^[a-zA-Z]+$/.test(value)) {
-                debouncedCheck(value);
-            } else {
-                checkWord(value);
-            }
+            checkWord(e.target.value);
         });
 
-        // Also check on Enter key (immediate, no debounce)
+        // Also check on Enter key
         wordInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 checkWord(wordInput.value);
             }
         });
 
+        // Keyboard shortcut: "/" focuses and selects all text in search input
+        document.addEventListener('keydown', (e) => {
+            // Ignore if modifier keys are held
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            
+            if (e.key === '/') {
+                e.preventDefault();
+                wordInput.focus();
+                wordInput.select();
+            }
+        });
+
         // Word list display
         const wordListDiv = document.getElementById('wordList');
         const filterInput = document.getElementById('filterInput');
-        const wordsArray = Array.from(usedWords).sort();
 
         function renderWordList(filter = '') {
+            // Get current past words (filtered by user's local date)
+            const currentPastWords = getPastUsedWords();
+            const wordsArray = Array.from(currentPastWords).sort();
+            
             const filterUpper = filter.toUpperCase();
             const filteredWords = filterUpper
                 ? wordsArray.filter(word => word.includes(filterUpper))

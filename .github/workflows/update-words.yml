@@ -27,7 +27,7 @@ jobs:
 
           // Fetch a single day's Wordle answer from the official NYT API
           function fetchNYT(dateStr) {
-            return new Promise((resolve, reject) => {
+            return new Promise((resolve) => {
               const url = `https://www.nytimes.com/svc/wordle/v2/${dateStr}.json`;
               https.get(url, (res) => {
                 if (res.statusCode !== 200) {
@@ -51,6 +51,30 @@ jobs:
             return new Promise(resolve => setTimeout(resolve, ms));
           }
 
+          function utcToday() {
+            return new Date().toISOString().slice(0, 10);
+          }
+
+          function addUtcDays(dateStr, days) {
+            const date = new Date(dateStr + 'T00:00:00Z');
+            date.setUTCDate(date.getUTCDate() + days);
+            return date.toISOString().slice(0, 10);
+          }
+
+          function formatUsedWords(words) {
+            const sorted = Array.from(words).sort();
+            const rows = [];
+            for (let i = 0; i < sorted.length; i += 10) {
+              rows.push('            ' + sorted.slice(i, i + 10).map(w => `"${w}"`).join(', '));
+            }
+            return `const usedWords = new Set([\n${rows.join(',\n')}\n        ])`;
+          }
+
+          function formatRecentAnswers(answers) {
+            const rows = answers.map(([word, date]) => `            ["${word}", "${date}"]`);
+            return `const recentAnswers = [\n${rows.join(',\n')}\n        ];`;
+          }
+
           async function main() {
             let html = fs.readFileSync(HTML_PATH, 'utf8');
             const wordsMatch = html.match(/const usedWords = new Set\(\[([\s\S]*?)\]\)/);
@@ -64,43 +88,62 @@ jobs:
             );
             console.log('Current word count:', existingWords.size);
 
-            // Fetch the last 14 days to self-heal any missed runs
-            // This handles timezone edge cases and ensures we catch up after outages
-            const today = new Date();
+            // Fetch through today UTC so clients can hide any puzzle whose
+            // date is today or later in the user's local timezone.
+            const todayUtc = utcToday();
             const daysToFetch = 14;
-            
+            const datedAnswers = [];
+
             let added = 0;
             let latestWord = null;
             let latestNumber = 0;
 
             for (let i = 0; i < daysToFetch; i++) {
-              const date = new Date(today);
-              date.setDate(date.getDate() - i);
-              const dateStr = date.toISOString().split('T')[0];
-              
+              const dateStr = addUtcDays(todayUtc, -i);
+
               try {
                 const data = await fetchNYT(dateStr);
                 if (data && data.solution) {
                   const word = data.solution.toUpperCase();
-                  if (!existingWords.has(word)) {
-                    existingWords.add(word);
-                    console.log(`Added: ${word} (${dateStr}, #${data.days_since_launch})`);
-                    added++;
-                  }
-                  // Track the latest word
-                  if (data.days_since_launch > latestNumber) {
-                    latestNumber = data.days_since_launch;
-                    latestWord = word;
+                  const printDate = data.print_date || dateStr;
+                  if (printDate <= todayUtc && word.length === 5) {
+                    datedAnswers.push([word, printDate]);
+                    if (!existingWords.has(word)) {
+                      existingWords.add(word);
+                      console.log(`Added: ${word} (${printDate}, #${data.days_since_launch})`);
+                      added++;
+                    }
+                    if (data.days_since_launch > latestNumber) {
+                      latestNumber = data.days_since_launch;
+                      latestWord = word;
+                    }
                   }
                 }
               } catch (e) {
                 console.log(`Note: Could not fetch ${dateStr}`);
               }
-              
+
               await sleep(100); // Be nice to NYT servers
             }
 
-            if (added === 0) {
+            if (datedAnswers.length === 0) {
+              console.log('Could not fetch recent Wordle answers');
+              process.exit(0);
+            }
+
+            datedAnswers.sort((a, b) => b[1].localeCompare(a[1]));
+            const recentAnswers = datedAnswers.slice(0, 6);
+
+            const previousRecentMatch = html.match(/const recentAnswers = \[([\s\S]*?)\];/);
+            if (!previousRecentMatch) {
+              console.error('Could not find recentAnswers in index.html');
+              process.exit(1);
+            }
+            const previousRecent = previousRecentMatch[1].replace(/\s+/g, '');
+            const nextRecent = formatRecentAnswers(recentAnswers).match(/const recentAnswers = \[([\s\S]*?)\];/)[1].replace(/\s+/g, '');
+            const recentChanged = previousRecent !== nextRecent;
+
+            if (added === 0 && !recentChanged) {
               console.log('No new words to add - list is up to date!');
               process.exit(0);
             }
@@ -110,29 +153,26 @@ jobs:
               console.log(`Latest: ${latestWord} (#${latestNumber})`);
             }
 
-            // Sort and format words (10 per row)
-            const sorted = Array.from(existingWords).sort();
-            const rows = [];
-            for (let i = 0; i < sorted.length; i += 10) {
-              rows.push('            ' + sorted.slice(i, i + 10).map(w => `"${w}"`).join(', '));
-            }
-
             html = html.replace(
               /const usedWords = new Set\(\[([\s\S]*?)\]\)/,
-              `const usedWords = new Set([\n${rows.join(',\n')}\n        ])`
+              formatUsedWords(existingWords)
             );
 
-            // Update word count comment
+            html = html.replace(
+              /const recentAnswers = \[([\s\S]*?)\];/,
+              formatRecentAnswers(recentAnswers)
+            );
+
             html = html.replace(
               /\/\/ Total: \d+ words/,
-              `// Total: ${sorted.length} words`
+              `// Total: ${existingWords.size} words`
             );
 
-            // Update the "Last updated" date
-            const todayStr = today.toLocaleDateString('en-US', {
+            const todayStr = new Date().toLocaleDateString('en-US', {
               year: 'numeric',
               month: 'long',
-              day: 'numeric'
+              day: 'numeric',
+              timeZone: 'UTC'
             });
             html = html.replace(
               /lastUpdatedSpan\.textContent = "[^"]+"/,
@@ -140,7 +180,8 @@ jobs:
             );
 
             fs.writeFileSync(HTML_PATH, html);
-            console.log(`Final word count: ${sorted.length}`);
+            console.log(`Final word count: ${existingWords.size}`);
+            console.log(`Recent answers: ${recentAnswers.map(([word, date]) => `${word} (${date})`).join(', ')}`);
             console.log(`Updated date: ${todayStr}`);
           }
 
