@@ -1,0 +1,35 @@
+'use strict';
+
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+
+function indexOfOrThrow(source, snippet) {
+    const index = source.indexOf(snippet);
+    assert.notEqual(index, -1, `Missing expected markup: ${snippet}`);
+    return index;
+}
+
+describe('search result layout', () => {
+    it('places the answer display directly below the search input and above recent words', () => {
+        const searchBoxIndex = indexOfOrThrow(html, 'class="search-box"');
+        const inputIndex = indexOfOrThrow(html, 'id="wordInput"');
+        const resultIndex = indexOfOrThrow(html, 'id="result"');
+        const recentIndex = indexOfOrThrow(html, 'class="recent-words-strip"');
+        const statsIndex = indexOfOrThrow(html, 'class="stats"');
+
+        assert.ok(searchBoxIndex < inputIndex, 'search input should live inside the search box');
+        assert.ok(inputIndex < resultIndex, 'result display should come after the search input');
+        assert.ok(resultIndex < recentIndex, 'result display should come before the recent words strip');
+        assert.ok(recentIndex < statsIndex, 'recent words should remain above the stats line');
+    });
+
+    it('keeps the result panel in normal document flow so it stays above the iPad keyboard', () => {
+        assert.match(html, /id="result" class="result"/);
+        assert.doesNotMatch(html, /\.result\s*\{[^}]*position:\s*(absolute|fixed)/);
+        assert.match(html, /\.result\s*\{[^}]*display:\s*none/);
+    });
+});

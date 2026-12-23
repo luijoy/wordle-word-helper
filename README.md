@@ -21,33 +21,44 @@ This is the easiest way to host the site with automatic daily updates:
 
 ### Step 2: Upload Files
 1. Click **uploading an existing file**
-2. Drag and drop the entire `Wordle` folder contents (including the `.github` folder)
+2. Drag and drop the entire project contents (including the `.github` folder)
 3. Click **Commit changes**
 
 ### Step 3: Enable GitHub Pages
 1. Go to **Settings** → **Pages** (in the left sidebar)
-2. Under "Source", select **GitHub Actions**
+2. Under "Source", select **Deploy from a branch** and choose `main`
 3. Your site will be live at `https://yourusername.github.io/wordle-checker`
 
 ### Step 4: Enable Auto-Updates (Already Configured!)
 The `.github/workflows/update-words.yml` file automatically:
-- Runs every day at 1:00 AM EST (after the new Wordle releases at midnight)
-- Fetches the latest Wordle answer
-- Adds it to the word list
+- Runs every day at 12:30 UTC, after yesterday's puzzle is over in every timezone
+- Fetches official NYT Wordle answers that are at least 1 day old
+- Adds those words to the used list
 - Commits the change
 
-**That's it!** The site will stay up-to-date automatically.
+Today's Wordle is never written to the site.
 
 To manually trigger an update:
 1. Go to **Actions** tab
 2. Click **Update Wordle Words Daily**
 3. Click **Run workflow**
 
+### Freshness alerts
+The **Check Wordle Word Freshness** workflow (`.github/workflows/check-word-freshness.yml`) runs daily at 13:30 UTC, after the updater. It verifies that the previous eligible puzzle is in `index.html` and on the published GitHub Pages list. If that word is missing, the workflow fails with a clear error so a chat alert can be hooked to the failed run.
+
+## Tests
+
+```
+npm test
+```
+
+The suite covers NYT response parsing, the 1-day non-spoiler cutoff, updater behavior, used-word data integrity, and the freshness check.
+
 ## Other Hosting Options
 
 ### Local Use Only
 Just open `index.html` directly in your browser - no server needed!
-You'll need to manually add new words each day.
+You'll need to run `node update-words.js` to add newly eligible words.
 
 ### Netlify (No Auto-Updates)
 1. Go to [netlify.com/drop](https://netlify.com/drop)
@@ -62,38 +73,43 @@ Connect your GitHub repo for automatic deployments.
 If not using GitHub Actions, add new words manually:
 
 1. Open `index.html` in a text editor
-2. Find the `usedWords` array
+2. Find the `usedWords` set
 3. Add the new word in alphabetical order: `"NEWWORD"`
 4. Update the "Last updated" date
 5. Save the file
 
-### Where to Find Daily Answers
-- https://www.fiveforks.com/wordle/ - Alphabetical, no spoilers
-- https://wordfinder.yourdictionary.com/wordle/answers/ - By date
+Only add a puzzle after it is at least 1 day old.
 
 ## Files
 
 ```
-Wordle/
-├── index.html          # The complete website
-├── README.md           # This file
-├── update-words.js     # Helper script (optional)
-└── .github/
-    └── workflows/
-        └── update-words.yml  # GitHub Action for auto-updates
+.
+├── index.html                      # The complete website
+├── README.md
+├── package.json
+├── lib/wordle.js                   # Shared updater, cutoff, and freshness logic
+├── update-words.js                 # Daily updater CLI
+├── check-freshness.js              # Freshness check CLI
+├── tests/                          # Automated test suite
+├── wordle-valid-words.js           # Bundled accepted-guesses list
+└── .github/workflows/
+    ├── update-words.yml            # Daily delayed updater
+    ├── check-word-freshness.yml    # Daily freshness alert
+    └── test.yml                    # CI tests
 ```
 
 ## Features
 
 - **Word Validation**: Checks guesses against the official NYT Wordle accepted-words list, bundled locally
 - **Used Word Check**: Shows if a word has already been a Wordle answer
-- **Full Word List**: Browse all 1,290+ previously used words
+- **Full Word List**: Browse previously used words
 - **Filter**: Search/filter the word list
 - **No Ads**: Clean, fast, privacy-friendly
-- **Auto-Updates**: Daily updates via GitHub Actions (if hosted on GitHub)
+- **Auto-Updates**: Daily updates via GitHub Actions, delayed by 1 day so today's puzzle is never spoiled
+- **Freshness Alerts**: Daily check that fails if the latest eligible word was not added
 
 ## Credits
 
-Word data sourced from public Wordle answer archives.
+Word data sourced from the official NYT Wordle API.
 Guess validation uses a locally bundled NYT Wordle accepted-guesses list (14,855 words).
 Built with love for Wordle-playing dads everywhere.

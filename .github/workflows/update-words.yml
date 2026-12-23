@@ -2,8 +2,10 @@ name: Update Wordle Words Daily
 
 on:
   schedule:
-    # Run at 6:00 AM UTC (1:00 AM EST) - after the new Wordle is released at midnight ET
-    - cron: '0 6 * * *'
+    # 12:30 UTC is after UTC-12 midnight, so yesterday's puzzle is over in every
+    # timezone. The 1-day delay keeps today's Wordle out of the published list.
+    # Off-hour minutes reduce the chance GitHub drops the scheduled run.
+    - cron: '30 12 * * *'
   workflow_dispatch:
 
 jobs:
@@ -18,183 +20,16 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Fetch and update words from NYT
-        run: |
-          node << 'EOF'
-          const fs = require('fs');
-          const https = require('https');
-          const HTML_PATH = 'index.html';
+      - name: Run updater tests
+        run: npm test
 
-          // Fetch a single day's Wordle answer from the official NYT API
-          function fetchNYT(dateStr) {
-            return new Promise((resolve) => {
-              const url = `https://www.nytimes.com/svc/wordle/v2/${dateStr}.json`;
-              https.get(url, (res) => {
-                if (res.statusCode !== 200) {
-                  resolve(null); // Date not available yet
-                  return;
-                }
-                let data = '';
-                res.on('data', chunk => data += chunk);
-                res.on('end', () => {
-                  try {
-                    resolve(JSON.parse(data));
-                  } catch (e) {
-                    resolve(null);
-                  }
-                });
-              }).on('error', () => resolve(null));
-            });
-          }
-
-          function sleep(ms) {
-            return new Promise(resolve => setTimeout(resolve, ms));
-          }
-
-          function utcToday() {
-            return new Date().toISOString().slice(0, 10);
-          }
-
-          function addUtcDays(dateStr, days) {
-            const date = new Date(dateStr + 'T00:00:00Z');
-            date.setUTCDate(date.getUTCDate() + days);
-            return date.toISOString().slice(0, 10);
-          }
-
-          function formatUsedWords(words) {
-            const sorted = Array.from(words).sort();
-            const rows = [];
-            for (let i = 0; i < sorted.length; i += 10) {
-              rows.push('            ' + sorted.slice(i, i + 10).map(w => `"${w}"`).join(', '));
-            }
-            return `const usedWords = new Set([\n${rows.join(',\n')}\n        ])`;
-          }
-
-          function formatRecentAnswers(answers) {
-            const rows = answers.map(([word, date]) => `            ["${word}", "${date}"]`);
-            return `const recentAnswers = [\n${rows.join(',\n')}\n        ];`;
-          }
-
-          async function main() {
-            let html = fs.readFileSync(HTML_PATH, 'utf8');
-            const wordsMatch = html.match(/const usedWords = new Set\(\[([\s\S]*?)\]\)/);
-            if (!wordsMatch) {
-              console.error('Could not find usedWords in index.html');
-              process.exit(1);
-            }
-
-            const existingWords = new Set(
-              wordsMatch[1].match(/"([A-Z]+)"/g)?.map(w => w.replace(/"/g, '')) || []
-            );
-            console.log('Current word count:', existingWords.size);
-
-            // Fetch through today UTC so clients can hide any puzzle whose
-            // date is today or later in the user's local timezone.
-            const todayUtc = utcToday();
-            const daysToFetch = 14;
-            const datedAnswers = [];
-
-            let added = 0;
-            let latestWord = null;
-            let latestNumber = 0;
-
-            for (let i = 0; i < daysToFetch; i++) {
-              const dateStr = addUtcDays(todayUtc, -i);
-
-              try {
-                const data = await fetchNYT(dateStr);
-                if (data && data.solution) {
-                  const word = data.solution.toUpperCase();
-                  const printDate = data.print_date || dateStr;
-                  if (printDate <= todayUtc && word.length === 5) {
-                    datedAnswers.push([word, printDate]);
-                    if (!existingWords.has(word)) {
-                      existingWords.add(word);
-                      console.log(`Added: ${word} (${printDate}, #${data.days_since_launch})`);
-                      added++;
-                    }
-                    if (data.days_since_launch > latestNumber) {
-                      latestNumber = data.days_since_launch;
-                      latestWord = word;
-                    }
-                  }
-                }
-              } catch (e) {
-                console.log(`Note: Could not fetch ${dateStr}`);
-              }
-
-              await sleep(100); // Be nice to NYT servers
-            }
-
-            if (datedAnswers.length === 0) {
-              console.log('Could not fetch recent Wordle answers');
-              process.exit(0);
-            }
-
-            datedAnswers.sort((a, b) => b[1].localeCompare(a[1]));
-            const recentAnswers = datedAnswers.slice(0, 6);
-
-            const previousRecentMatch = html.match(/const recentAnswers = \[([\s\S]*?)\];/);
-            if (!previousRecentMatch) {
-              console.error('Could not find recentAnswers in index.html');
-              process.exit(1);
-            }
-            const previousRecent = previousRecentMatch[1].replace(/\s+/g, '');
-            const nextRecent = formatRecentAnswers(recentAnswers).match(/const recentAnswers = \[([\s\S]*?)\];/)[1].replace(/\s+/g, '');
-            const recentChanged = previousRecent !== nextRecent;
-
-            if (added === 0 && !recentChanged) {
-              console.log('No new words to add - list is up to date!');
-              process.exit(0);
-            }
-
-            console.log(`\nAdded ${added} new word(s)`);
-            if (latestWord) {
-              console.log(`Latest: ${latestWord} (#${latestNumber})`);
-            }
-
-            html = html.replace(
-              /const usedWords = new Set\(\[([\s\S]*?)\]\)/,
-              formatUsedWords(existingWords)
-            );
-
-            html = html.replace(
-              /const recentAnswers = \[([\s\S]*?)\];/,
-              formatRecentAnswers(recentAnswers)
-            );
-
-            html = html.replace(
-              /\/\/ Total: \d+ words/,
-              `// Total: ${existingWords.size} words`
-            );
-
-            const todayStr = new Date().toLocaleDateString('en-US', {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-              timeZone: 'UTC'
-            });
-            html = html.replace(
-              /lastUpdatedSpan\.textContent = "[^"]+"/,
-              `lastUpdatedSpan.textContent = "${todayStr}"`
-            );
-
-            fs.writeFileSync(HTML_PATH, html);
-            console.log(`Final word count: ${existingWords.size}`);
-            console.log(`Recent answers: ${recentAnswers.map(([word, date]) => `${word} (${date})`).join(', ')}`);
-            console.log(`Updated date: ${todayStr}`);
-          }
-
-          main().catch(err => {
-            console.error('Error:', err.message);
-            process.exit(1);
-          });
-          EOF
+      - name: Fetch eligible Wordle answers and update the list
+        run: node update-words.js
 
       - name: Commit and push if changed
         run: |
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
           git add index.html
-          git diff --staged --quiet || git commit -m "Update Wordle words - $(date +'%Y-%m-%d')"
+          git diff --staged --quiet || git commit -m "Update Wordle words - $(date -u +'%Y-%m-%d')"
           git push
