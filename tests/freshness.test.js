@@ -16,7 +16,7 @@ function writeTempHtml(html) {
 }
 
 describe('freshness check', () => {
-    const now = new Date('2026-12-23T12:30:00Z');
+    const now = new Date('2026-12-23T08:15:00Z');
 
     it('passes when the previous eligible puzzle is present', async () => {
         const htmlPath = writeTempHtml(buildHtml({
@@ -72,7 +72,7 @@ describe('freshness check', () => {
 
         await assert.rejects(
             () => checkFreshness({ htmlPath, now, fetcher }),
-            /spoil a current puzzle|not delayed by 1 day/
+            /spoil a current puzzle|still today in UTC\+14/
         );
     });
 });

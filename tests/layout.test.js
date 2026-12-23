@@ -32,4 +32,23 @@ describe('search result layout', () => {
         assert.doesNotMatch(html, /\.result\s*\{[^}]*position:\s*(absolute|fixed)/);
         assert.match(html, /\.result\s*\{[^}]*display:\s*none/);
     });
+
+    it('renders each recent word with a compact day label and puzzle number', () => {
+        assert.match(html, /class="recent-word-date"/);
+        assert.match(html, /class="recent-word-number"/);
+        assert.match(html, /function formatRecentChipDate\(/);
+        assert.match(html, /data-date="\$\{date\}"/);
+        assert.match(html, /data-puzzle="\$\{puzzleNumber\}"/);
+        assert.match(html, /\["DOZEN", "2026-12-22", 2012\]/);
+        assert.match(html, /\["FLUSH", "2026-12-21", 2011\]/);
+        assert.match(html, /month: 'short'/);
+        assert.match(html, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+    });
+
+    it('shows the last added puzzle number beside the last-updated footer line', () => {
+        const lastUpdatedIndex = indexOfOrThrow(html, 'id="lastUpdated"');
+        const lastWordAddedIndex = indexOfOrThrow(html, 'id="lastWordAdded"');
+        assert.ok(lastUpdatedIndex < lastWordAddedIndex, 'last word added should sit with the footer metadata');
+        assert.match(html, /Last word added:/);
+    });
 });
