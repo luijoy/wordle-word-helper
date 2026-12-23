@@ -40,5 +40,7 @@ describe('search result layout', () => {
         assert.match(html, /data-date="\$\{date\}"/);
         assert.match(html, /data-puzzle="\$\{puzzleNumber\}"/);
         assert.match(html, /\["FLUSH", "2026-12-21", 2011\]/);
+        assert.match(html, /month: 'short'/);
+        assert.match(html, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
     });
 });
