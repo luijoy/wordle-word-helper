@@ -103,6 +103,7 @@ Only add a puzzle after it is at least 1 day old.
 
 - **Word Validation**: Checks guesses against the official NYT Wordle accepted-words list, bundled locally
 - **Used Word Check**: Shows if a word has already been a Wordle answer
+- **Clear Search**: A one-tap × button appears in the search box whenever a word is typed
 - **Recent Words**: Shows the latest eligible answers with the puzzle day and Wordle number
 - **Full Word List**: Browse previously used words
 - **Filter**: Search/filter the word list

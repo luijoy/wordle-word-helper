@@ -162,6 +162,45 @@
             color: var(--text-primary);
         }
 
+        #wordInput {
+            padding: 18px 52px;
+        }
+
+        .clear-search {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 44px;
+            height: 44px;
+            border: none;
+            border-radius: 50%;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 1.7rem;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .clear-search[hidden] {
+            display: none;
+        }
+
+        .clear-search:hover,
+        .clear-search:focus-visible {
+            background: var(--word-tag-bg);
+            color: var(--text-primary);
+        }
+
+        .clear-search:focus-visible {
+            outline: 2px solid #667eea;
+            outline-offset: 1px;
+        }
+
         input[type="text"]:focus {
             border-color: #667eea;
             box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.2);
@@ -436,6 +475,10 @@
         }
 
         @media (max-width: 480px) {
+            #wordInput {
+                padding: 16px 48px 16px 18px;
+            }
+
             .recent-words-strip {
                 gap: 8px;
             }
@@ -490,6 +533,13 @@
                 autocomplete="off"
                 autofocus
             >
+            <button
+                type="button"
+                id="clearSearch"
+                class="clear-search"
+                aria-label="Clear search"
+                hidden
+            >&times;</button>
         </div>
 
         <div id="result" class="result"></div>
@@ -521,7 +571,7 @@
     </div>
 
     <footer>
-        No ads. No tracking. Just answers.
+        Made with ❤️ in Byron Bay
     </footer>
 
     <script>
@@ -792,10 +842,22 @@
 
         // DOM elements
         const wordInput = document.getElementById('wordInput');
+        const clearSearchButton = document.getElementById('clearSearch');
         const resultDiv = document.getElementById('result');
         const wordCountSpan = document.getElementById('wordCount');
         const lastUpdatedSpan = document.getElementById('lastUpdated');
         const lastWordAddedSpan = document.getElementById('lastWordAdded');
+
+        function updateClearButton() {
+            clearSearchButton.hidden = wordInput.value.length === 0;
+        }
+
+        function clearSearch() {
+            wordInput.value = '';
+            checkWord('');
+            updateClearButton();
+            wordInput.focus();
+        }
 
         // Get filtered past words (excludes today's puzzle)
         const pastUsedWords = getPastUsedWords();
@@ -834,10 +896,12 @@
             wordInput.value = word;
             wordInput.focus();
             checkWord(word);
+            updateClearButton();
         });
 
         // Check word function (instant local dictionary lookup)
         function checkWord(word) {
+            updateClearButton();
             const cleanWord = word.trim().toUpperCase();
 
             // Clear result if empty
@@ -902,6 +966,17 @@
         wordInput.addEventListener('input', (e) => {
             checkWord(e.target.value);
         });
+
+        clearSearchButton.addEventListener('mousedown', (e) => {
+            // Keep the caret in the search field so the next word can be typed immediately.
+            e.preventDefault();
+        });
+
+        clearSearchButton.addEventListener('click', () => {
+            clearSearch();
+        });
+
+        updateClearButton();
 
         // Also check on Enter key
         wordInput.addEventListener('keydown', (e) => {

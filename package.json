@@ -3,7 +3,7 @@
   "private": true,
   "description": "Wordle used-word checker with a delayed daily updater and freshness tests",
   "scripts": {
-    "test": "node --test tests/*.test.js",
+    "test": "node --experimental-websocket --test --test-concurrency=1 tests/*.test.js",
     "update-words": "node update-words.js",
     "check-freshness": "node check-freshness.js"
   }
