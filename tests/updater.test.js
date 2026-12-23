@@ -9,6 +9,7 @@ const {
     updateWordList,
     parseUsedWords,
     parseRecentAnswers,
+    getPuzzleNumberForDate,
     FETCH_LOOKBACK_DAYS
 } = require('../lib/wordle');
 const { buildHtml, createNytFetcher, nytPayload } = require('./helpers');
@@ -28,7 +29,7 @@ function buildLookbackFixtures(latestEligibleDate, latestWord) {
         date.setUTCDate(start.getUTCDate() - i);
         const dateStr = date.toISOString().slice(0, 10);
         const word = i === 0 ? latestWord : `W${String(i).padStart(4, '0')}`.replace(/[0-9]/g, (digit) => 'ABCDEFGHIJ'[digit]);
-        answers[dateStr] = nytPayload(i === 0 ? latestWord : word, dateStr, 3000 - i);
+        answers[dateStr] = nytPayload(i === 0 ? latestWord : word, dateStr, getPuzzleNumberForDate(dateStr));
     }
     return answers;
 }
@@ -61,7 +62,8 @@ describe('updater logic', () => {
         assert.equal(words.includes('DOZEN'), true);
         assert.equal(words.includes('FLUSH'), true);
         assert.equal(words.includes('NEXUS'), true);
-        assert.deepEqual(recentAnswers[0], ['DOZEN', '2026-12-22']);
+        assert.deepEqual(recentAnswers[0], ['DOZEN', '2026-12-22', 2012]);
+        assert.equal(recentAnswers.every(([, , puzzleNumber]) => Number.isInteger(puzzleNumber)), true);
         assert.equal(recentAnswers.some(([, date]) => date >= '2026-12-23'), false);
         assert.match(html, /\/\/ Total: \d+ words/);
         assert.match(html, /lastUpdatedSpan\.textContent = "December 22, 2026"/);
@@ -100,6 +102,6 @@ describe('updater logic', () => {
 
         const result = await updateWordList({ htmlPath, now, fetcher });
         assert.equal(result.added.some((answer) => answer.word === 'DOZEN'), false);
-        assert.deepEqual(parseRecentAnswers(fs.readFileSync(htmlPath, 'utf8'))[0], ['DOZEN', '2026-12-22']);
+        assert.deepEqual(parseRecentAnswers(fs.readFileSync(htmlPath, 'utf8'))[0], ['DOZEN', '2026-12-22', 2012]);
     });
 });

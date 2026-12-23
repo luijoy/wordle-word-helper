@@ -33,11 +33,13 @@ describe('used-words data integrity', () => {
         assert.ok(recentAnswers.length >= 5);
 
         for (let i = 0; i < recentAnswers.length; i++) {
-            const [word, date] = recentAnswers[i];
+            const [word, date, puzzleNumber] = recentAnswers[i];
             assert.equal(words.has(word), true);
             assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+            assert.equal(Number.isInteger(puzzleNumber), true);
             if (i > 0) {
                 assert.ok(recentAnswers[i - 1][1] > date);
+                assert.ok(recentAnswers[i - 1][2] > puzzleNumber);
             }
         }
 

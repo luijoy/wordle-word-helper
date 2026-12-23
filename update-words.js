@@ -7,7 +7,7 @@ async function main() {
     const result = await updateWordList();
     console.log(`Latest eligible puzzle date: ${result.latestEligibleDate}`);
     console.log(`Word count: ${result.wordCount}`);
-    console.log(`Recent answers: ${result.recentAnswers.map(([word, date]) => `${word} (${date})`).join(', ')}`);
+    console.log(`Recent answers: ${result.recentAnswers.map(([word, date, puzzleNumber]) => `${word} (${date}, #${puzzleNumber})`).join(', ')}`);
 
     if (result.added.length === 0) {
         console.log(result.changed ? 'Updated recent answers / metadata' : 'No new words to add - list is up to date');

@@ -52,7 +52,7 @@ The **Check Wordle Word Freshness** workflow (`.github/workflows/check-word-fres
 npm test
 ```
 
-The suite covers NYT response parsing, the 1-day non-spoiler cutoff, updater behavior, used-word data integrity, and the freshness check.
+The suite covers NYT response parsing, the 1-day non-spoiler cutoff, updater behavior, used-word data integrity, dated recent-word labels, and the freshness check.
 
 ## Other Hosting Options
 
@@ -102,6 +102,7 @@ Only add a puzzle after it is at least 1 day old.
 
 - **Word Validation**: Checks guesses against the official NYT Wordle accepted-words list, bundled locally
 - **Used Word Check**: Shows if a word has already been a Wordle answer
+- **Recent Words**: Shows the latest eligible answers with the puzzle day and Wordle number
 - **Full Word List**: Browse previously used words
 - **Filter**: Search/filter the word list
 - **No Ads**: Clean, fast, privacy-friendly

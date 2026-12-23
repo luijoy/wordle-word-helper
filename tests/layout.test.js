@@ -32,4 +32,13 @@ describe('search result layout', () => {
         assert.doesNotMatch(html, /\.result\s*\{[^}]*position:\s*(absolute|fixed)/);
         assert.match(html, /\.result\s*\{[^}]*display:\s*none/);
     });
+
+    it('renders each recent word with a compact day label and puzzle number', () => {
+        assert.match(html, /class="recent-word-date"/);
+        assert.match(html, /class="recent-word-number"/);
+        assert.match(html, /function formatRecentChipDate\(/);
+        assert.match(html, /data-date="\$\{date\}"/);
+        assert.match(html, /data-puzzle="\$\{puzzleNumber\}"/);
+        assert.match(html, /\["FLUSH", "2026-12-21", 2011\]/);
+    });
 });
