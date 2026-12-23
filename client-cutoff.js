@@ -33,6 +33,15 @@
         return pastRecentWords.length > 0 ? pastRecentWords[0][1] : null;
     }
 
+    function getLastAddedPuzzleNumber(recentAnswers, localToday) {
+        const pastRecentWords = getPastRecentWords(recentAnswers, localToday, 1);
+        return pastRecentWords.length > 0 ? pastRecentWords[0][2] : null;
+    }
+
+    function formatLastAddedLabel(puzzleNumber) {
+        return Number.isInteger(puzzleNumber) ? `#${puzzleNumber}` : 'Unknown';
+    }
+
     function formatLastUpdatedLabel(dateStr) {
         if (!dateStr) return 'Unknown';
         const date = new Date(`${dateStr}T00:00:00Z`);
@@ -49,6 +58,8 @@
         getPastUsedWords,
         getPastRecentWords,
         getLastUpdatedDate,
-        formatLastUpdatedLabel
+        getLastAddedPuzzleNumber,
+        formatLastUpdatedLabel,
+        formatLastAddedLabel
     };
 }));

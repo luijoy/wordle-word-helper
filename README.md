@@ -52,7 +52,7 @@ The **Check Wordle Word Freshness** workflow (`.github/workflows/check-word-fres
 npm test
 ```
 
-The suite covers NYT response parsing, the UTC+14 storage cutoff, local-timezone client filtering, updater behavior, used-word data integrity, dated recent-word labels, and the freshness check.
+The suite covers NYT response parsing, the UTC+14 storage cutoff, local-timezone client filtering, the last-word-added indicator, updater behavior, used-word data integrity, dated recent-word labels, and the freshness check.
 
 ## Other Hosting Options
 

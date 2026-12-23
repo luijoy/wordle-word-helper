@@ -246,6 +246,19 @@
             color: var(--text-placeholder);
         }
 
+        .last-word-added {
+            margin-top: 6px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            letter-spacing: 0.2px;
+        }
+
+        .last-word-added span {
+            font-family: 'Courier New', monospace;
+            color: var(--text-secondary);
+        }
+
         footer {
             margin-top: 20px;
             color: var(--footer-text);
@@ -492,6 +505,10 @@
 
         <div class="update-info">
             Last updated: <span id="lastUpdated">Loading...</span>
+        </div>
+
+        <div class="last-word-added">
+            Last word added: <span id="lastWordAdded">Loading...</span>
         </div>
     </div>
 
@@ -778,6 +795,7 @@
         const resultDiv = document.getElementById('result');
         const wordCountSpan = document.getElementById('wordCount');
         const lastUpdatedSpan = document.getElementById('lastUpdated');
+        const lastWordAddedSpan = document.getElementById('lastWordAdded');
 
         // Get filtered past words (excludes today's puzzle)
         const pastUsedWords = getPastUsedWords();
@@ -792,6 +810,9 @@
         if (localLastUpdated) {
             lastUpdatedSpan.textContent = WordleClientCutoff.formatLastUpdatedLabel(localLastUpdated);
         }
+        lastWordAddedSpan.textContent = WordleClientCutoff.formatLastAddedLabel(
+            WordleClientCutoff.getLastAddedPuzzleNumber(recentAnswers, getLocalToday())
+        );
 
         // Render recent words strip (only past puzzles, not today's)
         const recentWordsList = document.getElementById('recentWordsList');

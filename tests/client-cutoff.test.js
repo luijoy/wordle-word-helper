@@ -9,7 +9,9 @@ const {
     getPastUsedWords,
     getPastRecentWords,
     getLastUpdatedDate,
-    formatLastUpdatedLabel
+    getLastAddedPuzzleNumber,
+    formatLastUpdatedLabel,
+    formatLastAddedLabel
 } = require('../client-cutoff');
 const { parseUsedWords, parseRecentAnswers } = require('../lib/wordle');
 
@@ -37,6 +39,8 @@ describe('client local-timezone cutoff', () => {
         assert.equal(pastRecent[0][2], 2012);
         assert.equal(getLastUpdatedDate(recentAnswers, localToday), '2026-12-22');
         assert.equal(formatLastUpdatedLabel('2026-12-22'), 'December 22, 2026');
+        assert.equal(getLastAddedPuzzleNumber(recentAnswers, localToday), 2012);
+        assert.equal(formatLastAddedLabel(2012), '#2012');
         assert.equal(pastWords.size, usedWords.size);
     });
 
@@ -51,7 +55,16 @@ describe('client local-timezone cutoff', () => {
         assert.equal(pastRecent[0][1], '2026-12-21');
         assert.equal(getLastUpdatedDate(recentAnswers, localToday), '2026-12-21');
         assert.equal(formatLastUpdatedLabel('2026-12-21'), 'December 21, 2026');
+        assert.equal(getLastAddedPuzzleNumber(recentAnswers, localToday), 2011);
+        assert.equal(formatLastAddedLabel(2011), '#2011');
         assert.equal(pastWords.size, usedWords.size - 1);
         assert.equal(pastWords.has('FLUSH'), true);
+    });
+
+    it('wires the last-word-added indicator to the local cutoff helper', () => {
+        assert.match(html, /Last word added:/);
+        assert.match(html, /id="lastWordAdded"/);
+        assert.match(html, /getLastAddedPuzzleNumber/);
+        assert.match(html, /formatLastAddedLabel/);
     });
 });

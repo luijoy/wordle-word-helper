@@ -44,4 +44,11 @@ describe('search result layout', () => {
         assert.match(html, /month: 'short'/);
         assert.match(html, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
     });
+
+    it('shows the last added puzzle number beside the last-updated footer line', () => {
+        const lastUpdatedIndex = indexOfOrThrow(html, 'id="lastUpdated"');
+        const lastWordAddedIndex = indexOfOrThrow(html, 'id="lastWordAdded"');
+        assert.ok(lastUpdatedIndex < lastWordAddedIndex, 'last word added should sit with the footer metadata');
+        assert.match(html, /Last word added:/);
+    });
 });
