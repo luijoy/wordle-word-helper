@@ -17,7 +17,7 @@ const validWordsMatch = validWordsSource.match(/const WORDLE_VALID_WORDS_DATA = 
 
 describe('used-words data integrity', () => {
     it('keeps a sorted unique list of valid 5-letter words that the app can parse', () => {
-        const inspection = inspectWordList(html, new Date('2026-12-23T12:30:00Z'));
+        const inspection = inspectWordList(html, new Date('2026-12-23T08:15:00Z'));
         assert.deepEqual(inspection.errors, []);
 
         const words = parseUsedWords(html);
@@ -43,8 +43,10 @@ describe('used-words data integrity', () => {
             }
         }
 
+        const cutoffSource = fs.readFileSync(path.join(__dirname, '..', 'client-cutoff.js'), 'utf8');
         assert.match(html, /function getPastUsedWords\(\)/);
-        assert.match(html, /date < localToday/);
+        assert.match(html, /client-cutoff\.js/);
+        assert.match(cutoffSource, /date < localToday/);
         assert.match(html, /const usedWords = new Set\(/);
         assert.match(html, /const recentAnswers = \[/);
     });

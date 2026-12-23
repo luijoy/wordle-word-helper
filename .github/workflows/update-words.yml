@@ -2,10 +2,10 @@ name: Update Wordle Words Daily
 
 on:
   schedule:
-    # 12:30 UTC is after UTC-12 midnight, so yesterday's puzzle is over in every
-    # timezone. The 1-day delay keeps today's Wordle out of the published list.
+    # 10:15 UTC is just after midnight in UTC+14, the earliest timezone.
+    # Yesterday in UTC+14 can then be stored; the current UTC+14 puzzle is not.
     # Off-hour minutes reduce the chance GitHub drops the scheduled run.
-    - cron: '30 12 * * *'
+    - cron: '15 10 * * *'
   workflow_dispatch:
 
 jobs:

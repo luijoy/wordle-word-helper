@@ -30,8 +30,8 @@ describe('dated recent words', () => {
             assert.equal(puzzleNumber, getPuzzleNumberForDate(date));
         }
 
-        assert.deepEqual(recentAnswers[0], ['FLUSH', '2026-12-21', 2011]);
-        assert.deepEqual(inspectWordList(html, new Date('2026-12-23T12:30:00Z')).errors, []);
+        assert.deepEqual(recentAnswers[0], ['DOZEN', '2026-12-22', 2012]);
+        assert.deepEqual(inspectWordList(html, new Date('2026-12-23T08:15:00Z')).errors, []);
     });
 
     it('rewrites recent answers with puzzle numbers so daily updater runs stay in sync', () => {
@@ -44,8 +44,9 @@ describe('dated recent words', () => {
     });
 
     it('keeps the recent-words renderer tied to date and puzzle metadata', () => {
+        const cutoffSource = fs.readFileSync(path.join(__dirname, '..', 'client-cutoff.js'), 'utf8');
         assert.match(html, /function getPastRecentWords\(\)/);
-        assert.match(html, /\.slice\(0, 5\)/);
+        assert.match(cutoffSource, /\.slice\(0, limit\)/);
         assert.match(html, /class="recent-word-text"/);
         assert.match(html, /#\$\{puzzleNumber\}/);
         assert.match(html, /e\.target\.closest\('\.recent-word'\)/);

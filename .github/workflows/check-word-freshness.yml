@@ -2,8 +2,8 @@ name: Check Wordle Word Freshness
 
 on:
   schedule:
-    # Run after the daily updater so a missed or failed update raises an alert.
-    - cron: '30 13 * * *'
+    # Run one hour after the daily updater so a missed or failed update raises an alert.
+    - cron: '15 11 * * *'
   workflow_dispatch:
 
 jobs:

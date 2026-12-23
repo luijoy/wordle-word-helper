@@ -449,6 +449,7 @@
 </head>
 <body>
     <script src="wordle-valid-words.js"></script>
+    <script src="client-cutoff.js"></script>
     <div class="container">
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">
             <span id="themeIcon">&#9790;</span>
@@ -737,12 +738,12 @@
         // Most recent Wordle answers with dates and puzzle numbers (newest first, updated by GitHub Actions)
         // Format: [["WORD", "YYYY-MM-DD", puzzleNumber], ...] - dates are puzzle dates
         const recentAnswers = [
+            ["DOZEN", "2026-12-22", 2012],
             ["FLUSH", "2026-12-21", 2011],
             ["NEXUS", "2026-12-20", 2010],
             ["STUCK", "2026-12-19", 2009],
             ["TREAD", "2026-12-18", 2008],
-            ["VROOM", "2026-12-17", 2007],
-            ["LAYUP", "2026-12-16", 2006]
+            ["VROOM", "2026-12-17", 2007]
         ];
 
         // Build word->date map for date filtering
@@ -750,32 +751,17 @@
 
         // Get user's local date as YYYY-MM-DD
         function getLocalToday() {
-            const now = new Date();
-            return now.getFullYear() + '-' + 
-                   String(now.getMonth() + 1).padStart(2, '0') + '-' + 
-                   String(now.getDate()).padStart(2, '0');
+            return WordleClientCutoff.getLocalToday();
         }
 
         // Get usedWords filtered to only past puzzles (excludes today's word for the user)
         function getPastUsedWords() {
-            const localToday = getLocalToday();
-            const pastWords = new Set();
-            for (const word of usedWords) {
-                const date = wordDates[word];
-                // Include if no date (old word) or date is strictly before today
-                if (!date || date < localToday) {
-                    pastWords.add(word);
-                }
-            }
-            return pastWords;
+            return WordleClientCutoff.getPastUsedWords(usedWords, wordDates, getLocalToday());
         }
 
         // Get recent words filtered to only past puzzles
         function getPastRecentWords() {
-            const localToday = getLocalToday();
-            return recentAnswers
-                .filter(([, date]) => date < localToday)
-                .slice(0, 5);
+            return WordleClientCutoff.getPastRecentWords(recentAnswers, getLocalToday(), 5);
         }
 
         function formatRecentChipDate(dateStr) {
@@ -800,8 +786,12 @@
         // Update word count (shows only past puzzles, not today's)
         wordCountSpan.textContent = pastUsedWords.size;
 
-        // Set last updated date (this should be updated when you add new words)
-        lastUpdatedSpan.textContent = "December 21, 2026";
+        // Fallback date written by the updater; the client then localizes it below
+        lastUpdatedSpan.textContent = "December 22, 2026";
+        const localLastUpdated = WordleClientCutoff.getLastUpdatedDate(recentAnswers, getLocalToday());
+        if (localLastUpdated) {
+            lastUpdatedSpan.textContent = WordleClientCutoff.formatLastUpdatedLabel(localLastUpdated);
+        }
 
         // Render recent words strip (only past puzzles, not today's)
         const recentWordsList = document.getElementById('recentWordsList');

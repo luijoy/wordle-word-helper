@@ -31,12 +31,12 @@ This is the easiest way to host the site with automatic daily updates:
 
 ### Step 4: Enable Auto-Updates (Already Configured!)
 The `.github/workflows/update-words.yml` file automatically:
-- Runs every day at 12:30 UTC, after yesterday's puzzle is over in every timezone
-- Fetches official NYT Wordle answers that are at least 1 day old
+- Runs every day at 10:15 UTC, just after midnight in UTC+14
+- Fetches official NYT Wordle answers that are already yesterday in UTC+14
 - Adds those words to the used list
 - Commits the change
 
-Today's Wordle is never written to the site.
+The current UTC+14 Wordle is never written to the site. The browser then hides any stored answer whose puzzle date is still today in the visitor's local timezone.
 
 To manually trigger an update:
 1. Go to **Actions** tab
@@ -44,7 +44,7 @@ To manually trigger an update:
 3. Click **Run workflow**
 
 ### Freshness alerts
-The **Check Wordle Word Freshness** workflow (`.github/workflows/check-word-freshness.yml`) runs daily at 13:30 UTC, after the updater. It verifies that the previous eligible puzzle is in `index.html` and on the published GitHub Pages list. If that word is missing, the workflow fails with a clear error so a chat alert can be hooked to the failed run.
+The **Check Wordle Word Freshness** workflow (`.github/workflows/check-word-freshness.yml`) runs daily at 11:15 UTC, after the updater. It verifies that the previous eligible puzzle is in `index.html` and on the published GitHub Pages list. If that word is missing, the workflow fails with a clear error so a chat alert can be hooked to the failed run.
 
 ## Tests
 
@@ -52,7 +52,7 @@ The **Check Wordle Word Freshness** workflow (`.github/workflows/check-word-fres
 npm test
 ```
 
-The suite covers NYT response parsing, the 1-day non-spoiler cutoff, updater behavior, used-word data integrity, dated recent-word labels, and the freshness check.
+The suite covers NYT response parsing, the UTC+14 storage cutoff, local-timezone client filtering, updater behavior, used-word data integrity, dated recent-word labels, and the freshness check.
 
 ## Other Hosting Options
 
@@ -85,6 +85,7 @@ Only add a puzzle after it is at least 1 day old.
 ```
 .
 ├── index.html                      # The complete website
+├── client-cutoff.js                # Local-timezone filtering for used words and recent answers
 ├── README.md
 ├── package.json
 ├── lib/wordle.js                   # Shared updater, cutoff, and freshness logic
@@ -106,7 +107,8 @@ Only add a puzzle after it is at least 1 day old.
 - **Full Word List**: Browse previously used words
 - **Filter**: Search/filter the word list
 - **No Ads**: Clean, fast, privacy-friendly
-- **Auto-Updates**: Daily updates via GitHub Actions, delayed by 1 day so today's puzzle is never spoiled
+- **Auto-Updates**: Daily updates via GitHub Actions once a puzzle is yesterday in UTC+14
+- **Local Cutoff**: Each visitor only sees answers from before their own local today
 - **Freshness Alerts**: Daily check that fails if the latest eligible word was not added
 
 ## Credits

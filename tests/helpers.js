@@ -27,6 +27,8 @@ ${recentRows.join(',\n')}
         function getPastUsedWords() { return usedWords; }
         function formatRecentChipDate() { return ''; }
         lastUpdatedSpan.textContent = "${lastUpdated || 'December 19, 2026'}";
+        const cutoffScript = 'client-cutoff.js';
+        function formatLastUpdatedLabel() { return ''; }
         const recentWordDateClass = 'recent-word-date';
         const recentWordNumberClass = 'recent-word-number';
     </script>
