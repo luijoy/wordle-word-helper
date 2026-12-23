@@ -1,0 +1,19 @@
+name: Check Wordle Word Freshness
+
+on:
+  schedule:
+    # Run after the daily updater so a missed or failed update raises an alert.
+    - cron: '30 13 * * *'
+  workflow_dispatch:
+
+jobs:
+  check-freshness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify the previous day's Wordle answer is published
+        run: node check-freshness.js --published
